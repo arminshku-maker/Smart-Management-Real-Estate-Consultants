@@ -1,4 +1,4 @@
-export type Role = "manager" | "supervisor" | "consultant";
+export type Role = "admin" | "manager" | "supervisor" | "consultant";
 export type FollowUpStatus = "waiting" | "called" | "negotiating" | "closed" | "rejected";
 
 export interface PropertyRange {
@@ -30,4 +30,14 @@ export interface ClientFormData {
   name: string; phone: string; comment: string; followUpStatus: FollowUpStatus;
   contractAmount: number; paymentAmount: number; budget: number;
   desiredRegion: string; propertyType: string; visitedCount: number; desiredSize: string;
+}
+
+export interface ExpenseItem {
+  id: string; title: string; amount: number;
+}
+
+export interface AccountingState {
+  totalBudget: number;
+  expenses: ExpenseItem[];
+  commissionRates: Record<string, number>;
 }

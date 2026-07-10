@@ -17,6 +17,7 @@ import {
 
 import type {
   Role, FollowUpStatus, UserAccount, Client, CalendarTask, ClientFormData,
+  AccountingState, ExpenseItem,
 } from "./lib/types";
 import {
   PROPERTY_TYPES, RANGES, AVATAR_COLORS, STATUS_LABELS, STATUS_CLS,
@@ -30,8 +31,13 @@ import {
   consultantStats, agencyTotals, supervisorStats, rankConsultants,
   statusDistribution, budgetDistribution, rangePerformance, propertyTypeDistribution, pieColor,
 } from "./lib/stats";
+import {
+  EMPTY_ACCOUNTING, commissionReport, accountingSummary,
+} from "./lib/accounting";
+import { usePersistentState } from "./lib/storage";
 
 const INITIAL_USERS: UserAccount[] = [
+  { id: "admin", name: "مدیر سیستم", username: "admin", password: "admin123", role: "admin", initials: "م س", rangeId: null, supervisorId: null },
   { id: "1",  name: "احمد رضایی",   username: "manager", password: "admin123", role: "manager",    initials: "ا ر", rangeId: null, supervisorId: null },
   { id: "s1", name: "ناصر قاسمی",   username: "naser",   password: "pass123",  role: "supervisor", initials: "ن ق", rangeId: "r1", supervisorId: null },
   { id: "s2", name: "لیلا نوری",    username: "leila",   password: "pass123",  role: "supervisor", initials: "ل ن", rangeId: "r2", supervisorId: null },
@@ -248,7 +254,7 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
   };
 
   const handleDelete = (id: string) => {
-    if (id === "1") return; // protect primary manager
+    if (id === "1" || id === "admin") return; // protect primary manager & admin
     setUsers(prev => prev.filter(u => u.id !== id));
   };
 
@@ -281,6 +287,7 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
           </div>
           <select value={roleFilter} onChange={e => setRoleFilter(e.target.value as any)} className="text-sm px-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none">
             <option value="all">همه نقش‌ها</option>
+            <option value="admin">ادمین</option>
             <option value="manager">مدیران</option>
             <option value="supervisor">سرپرستان</option>
             <option value="consultant">مشاوران</option>
@@ -311,7 +318,7 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
                 </div>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button onClick={() => openEdit(u)} className="p-1.5 text-gray-400 hover:text-[#1a2744] hover:bg-[#f0f2f8] rounded-lg transition-colors"><Edit2 className="w-3.5 h-3.5" /></button>
-                  {u.id !== "1" && (
+                  {u.id !== "1" && u.id !== "admin" && (
                     <button onClick={() => handleDelete(u.id)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                   )}
                 </div>
@@ -353,6 +360,7 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
                     <option value="consultant">مشاور</option>
                     <option value="supervisor">سرپرست</option>
                     <option value="manager">مدیر</option>
+                    <option value="admin">ادمین</option>
                   </select>
                 </div>
               </div>
@@ -899,14 +907,167 @@ function SupervisorView({ currentUser, users, clients, tasks, setTasks, onLogout
   );
 }
 
-// ─── Manager View ─────────────────────────────────────────────────────────────
+// ─── Accounting ───────────────────────────────────────────────────────────────
 
-function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, onLogout, onProfileSave }: {
+function AccountingTab({ users, clients, accounting, setAccounting }: {
+  users:UserAccount[]; clients:Client[];
+  accounting:AccountingState; setAccounting:React.Dispatch<React.SetStateAction<AccountingState>>;
+}) {
+  const [expTitle, setExpTitle] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+
+  const rows = commissionReport(users, clients, accounting.commissionRates);
+  const summary = accountingSummary(accounting, clients, rows);
+
+  const setRate = (userId:string, pct:number) =>
+    setAccounting(p => ({ ...p, commissionRates: { ...p.commissionRates, [userId]: pct } }));
+  const setBudget = (n:number) => setAccounting(p => ({ ...p, totalBudget: n }));
+  const addExpense = () => {
+    const amount = Number(expAmount);
+    if (!expTitle.trim() || !amount || amount <= 0) return;
+    const item:ExpenseItem = { id: uid(), title: expTitle.trim(), amount };
+    setAccounting(p => ({ ...p, expenses: [...p.expenses, item] }));
+    setExpTitle(""); setExpAmount("");
+  };
+  const removeExpense = (id:string) =>
+    setAccounting(p => ({ ...p, expenses: p.expenses.filter(e => e.id !== id) }));
+
+  const inp = "w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm";
+  const supervisors = rows.filter(r => r.role === "supervisor");
+  const consultants = rows.filter(r => r.role === "consultant");
+
+  const summaryCards = [
+    { label:"درآمد کل (واریزی)", value: formatAmount(summary.totalRevenue), color:"text-emerald-600", bg:"bg-emerald-50" },
+    { label:"مجموع کمیسیون‌ها", value: formatAmount(summary.totalCommission), color:"text-[#c9a227]", bg:"bg-[#c9a227]/10" },
+    { label:"مجموع هزینه‌ها", value: formatAmount(summary.totalExpenses), color:"text-red-500", bg:"bg-red-50" },
+    { label:"سود خالص", value: formatAmount(summary.netProfit), color: summary.netProfit>=0?"text-[#1a2744]":"text-red-600", bg:"bg-[#1a2744]/10" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {summaryCards.map(c => (
+          <div key={c.label} className="bg-white rounded-2xl p-4 border border-[#1a2744]/8 shadow-sm">
+            <div className={`w-10 h-10 ${c.bg} rounded-xl flex items-center justify-center mb-3`}>
+              <DollarSign className={`w-5 h-5 ${c.color}`} />
+            </div>
+            <div className={`text-xl font-bold ${c.color}`}>{c.value}</div>
+            <div className="text-xs text-gray-400 mt-0.5">{c.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Budget + Expenses */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+          <h3 className="font-bold text-[#1a2744] mb-4">بودجه کل املاک</h3>
+          <label className="block text-xs font-medium text-[#1a2744] mb-1.5">مبلغ بودجه (تومان)</label>
+          <input type="number" min={0} value={accounting.totalBudget || ""} onChange={e=>setBudget(Number(e.target.value))} placeholder="0" className={inp} dir="ltr" />
+          <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-sm">
+            <span className="text-gray-500">باقی‌مانده بودجه پس از هزینه‌ها</span>
+            <span className={`font-bold ${summary.remainingBudget>=0?"text-emerald-600":"text-red-600"}`}>{formatAmount(summary.remainingBudget)}</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+          <h3 className="font-bold text-[#1a2744] mb-4">هزینه‌ها</h3>
+          <div className="flex gap-2 mb-3">
+            <input value={expTitle} onChange={e=>setExpTitle(e.target.value)} placeholder="عنوان هزینه" className="flex-1 px-3 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" />
+            <input type="number" min={0} value={expAmount} onChange={e=>setExpAmount(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addExpense()} placeholder="مبلغ" className="w-28 px-3 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" dir="ltr" />
+            <button onClick={addExpense} className="bg-[#1a2744] text-white p-2.5 rounded-xl hover:bg-[#243560] transition-colors"><Plus className="w-4 h-4" /></button>
+          </div>
+          <div className="space-y-2 max-h-52 overflow-y-auto">
+            {accounting.expenses.length===0 && <p className="text-xs text-gray-400 text-center py-6">هزینه‌ای ثبت نشده</p>}
+            {accounting.expenses.map(e=>(
+              <div key={e.id} className="flex items-center justify-between px-3 py-2 rounded-xl bg-gray-50 text-sm group">
+                <span className="text-[#1a2744]">{e.title}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-red-500">{formatAmount(e.amount)}</span>
+                  <button onClick={()=>removeExpense(e.id)} className="opacity-0 group-hover:opacity-100 transition-opacity"><Trash className="w-3.5 h-3.5 text-red-400 hover:text-red-600" /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Commission table */}
+      <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+        <h3 className="font-bold text-[#1a2744] mb-4">درصد و کمیسیون کاربران</h3>
+        {[{title:"سرپرستان",list:supervisors},{title:"مشاوران",list:consultants}].map(group=>(
+          <div key={group.title} className="mb-5 last:mb-0">
+            <div className="text-xs font-medium text-gray-400 mb-2">{group.title}</div>
+            <div className="space-y-2">
+              {group.list.length===0 && <div className="text-center py-3 text-gray-400 text-sm">موردی نیست</div>}
+              {group.list.map(r=>(
+                <div key={r.id} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-[#1a2744] text-sm">{r.name}</div>
+                    <div className="text-xs text-gray-400 mt-0.5">واریزی: {formatAmount(r.revenue)}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input type="number" min={0} max={100} value={r.ratePct || ""} onChange={e=>setRate(r.id, Number(e.target.value))} placeholder="0" className="w-16 px-2 py-1.5 rounded-lg bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm text-center" dir="ltr" />
+                    <span className="text-xs text-gray-400">٪</span>
+                  </div>
+                  <div className="text-left w-24 flex-shrink-0">
+                    <div className="text-sm font-bold text-[#c9a227]">{formatAmount(r.commission)}</div>
+                    <div className="text-xs text-gray-400">کمیسیون</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Admin View ───────────────────────────────────────────────────────────────
+
+function AdminView({ currentUser, users, setUsers, onLogout, onProfileSave }: {
   currentUser:UserAccount; users:UserAccount[]; setUsers:React.Dispatch<React.SetStateAction<UserAccount[]>>;
-  clients:Client[]; tasks:CalendarTask[]; setTasks:React.Dispatch<React.SetStateAction<CalendarTask[]>>;
   onLogout:()=>void; onProfileSave:(u:UserAccount)=>void;
 }) {
-  const [tab, setTab] = useState<"dashboard"|"ranges"|"consultants"|"clients"|"ranking"|"users"|"calendar">("dashboard");
+  const [showProfile, setShowProfile] = useState(false);
+  const counts = [
+    { label:"مدیران",   count: users.filter(u=>u.role==="manager").length,    color:"bg-[#1a2744]" },
+    { label:"سرپرستان", count: users.filter(u=>u.role==="supervisor").length, color:"bg-purple-600" },
+    { label:"مشاوران",  count: users.filter(u=>u.role==="consultant").length, color:"bg-[#c9a227]" },
+  ];
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#f5f6fa]" style={{fontFamily:"Vazirmatn, sans-serif"}}>
+      <AppHeader user={currentUser} onLogout={onLogout} subtitle="پنل ادمین" onProfileClick={()=>setShowProfile(true)} />
+      <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+          <h2 className="font-bold text-[#1a2744] mb-1">مدیریت کاربران سیستم</h2>
+          <p className="text-sm text-gray-400 mb-4">افزودن، ویرایش و حذف مدیران، سرپرستان و مشاوران و تعیین نام کاربری و رمز عبور برای ورود آن‌ها</p>
+          <div className="grid grid-cols-3 gap-3">
+            {counts.map(c=>(
+              <div key={c.label} className="text-center p-3 rounded-xl bg-[#f5f6fa]">
+                <div className="text-xl font-bold text-[#1a2744]">{toFaNum(c.count)}</div>
+                <div className="text-xs text-gray-400">{c.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <UserManagementTab users={users} setUsers={setUsers} />
+      </div>
+      {showProfile && <ProfileModal user={currentUser} onSave={u=>{onProfileSave(u);setShowProfile(false);}} onClose={()=>setShowProfile(false)} />}
+    </div>
+  );
+}
+
+// ─── Manager View ─────────────────────────────────────────────────────────────
+
+function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, accounting, setAccounting, onLogout, onProfileSave }: {
+  currentUser:UserAccount; users:UserAccount[]; setUsers:React.Dispatch<React.SetStateAction<UserAccount[]>>;
+  clients:Client[]; tasks:CalendarTask[]; setTasks:React.Dispatch<React.SetStateAction<CalendarTask[]>>;
+  accounting:AccountingState; setAccounting:React.Dispatch<React.SetStateAction<AccountingState>>;
+  onLogout:()=>void; onProfileSave:(u:UserAccount)=>void;
+}) {
+  const [tab, setTab] = useState<"dashboard"|"ranges"|"consultants"|"clients"|"ranking"|"accounting"|"users"|"calendar">("dashboard");
   const [search, setSearch] = useState(""); const [rangeFilter, setRangeFilter] = useState("all");
   const [showProfile, setShowProfile] = useState(false);
 
@@ -924,6 +1085,7 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
     {key:"consultants",label:"مشاوران",icon:Users},
     {key:"clients",label:"مشتریان",icon:UserCheck},
     {key:"ranking",label:"رنکینگ",icon:Award},
+    {key:"accounting",label:"حسابداری",icon:DollarSign},
     {key:"users",label:"کاربران",icon:Settings},
     {key:"calendar",label:"تقویم",icon:Calendar},
   ] as const;
@@ -1087,6 +1249,7 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
           </div>
         )}
 
+        {tab==="accounting" && <AccountingTab users={users} clients={clients} accounting={accounting} setAccounting={setAccounting} />}
         {tab==="users" && <UserManagementTab users={users} setUsers={setUsers} />}
         {tab==="calendar" && <CalendarView userId={currentUser.id} tasks={tasks} setTasks={setTasks} />}
       </div>
@@ -1101,6 +1264,7 @@ function LoginPage({ users, onLogin }: { users:UserAccount[]; onLogin:(u:UserAcc
   const [username, setUsername] = useState(""); const [password, setPassword] = useState(""); const [error, setError] = useState(""); const [showPw, setShowPw] = useState(false);
   const submit = () => { const u=authenticate(users, username, password); if(u)onLogin(u); else setError("نام کاربری یا رمز عبور اشتباه است"); };
   const demos = [
+    {label:"ادمین",user:"admin",pass:"admin123",color:"bg-rose-600"},
     {label:"مدیر",user:"manager",pass:"admin123",color:"bg-[#1a2744]"},
     {label:"سرپرست",user:"naser",pass:"pass123",color:"bg-purple-600"},
     {label:"مشاور",user:"maryam",pass:"pass123",color:"bg-[#c9a227]"},
@@ -1163,10 +1327,11 @@ function LoginPage({ users, onLogin }: { users:UserAccount[]; onLogin:(u:UserAcc
 // ─── Root App ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [users, setUsers] = useState<UserAccount[]>(INITIAL_USERS);
+  const [users, setUsers] = usePersistentState<UserAccount[]>("users", INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<UserAccount|null>(null);
-  const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
-  const [tasks, setTasks] = useState<CalendarTask[]>(INITIAL_TASKS);
+  const [clients, setClients] = usePersistentState<Client[]>("clients", INITIAL_CLIENTS);
+  const [tasks, setTasks] = usePersistentState<CalendarTask[]>("tasks", INITIAL_TASKS);
+  const [accounting, setAccounting] = usePersistentState<AccountingState>("accounting", EMPTY_ACCOUNTING);
 
   // Register service worker for PWA
   useEffect(() => {
@@ -1184,8 +1349,11 @@ export default function App() {
 
   if (!currentUser) return <LoginPage users={users} onLogin={setCurrentUser} />;
 
+  if (currentUser.role==="admin")
+    return <AdminView currentUser={currentUser} users={users} setUsers={setUsers} onLogout={handleLogout} onProfileSave={handleProfileSave} />;
+
   if (currentUser.role==="manager")
-    return <ManagerView currentUser={currentUser} users={users} setUsers={setUsers} clients={clients} tasks={tasks} setTasks={setTasks} onLogout={handleLogout} onProfileSave={handleProfileSave} />;
+    return <ManagerView currentUser={currentUser} users={users} setUsers={setUsers} clients={clients} tasks={tasks} setTasks={setTasks} accounting={accounting} setAccounting={setAccounting} onLogout={handleLogout} onProfileSave={handleProfileSave} />;
 
   if (currentUser.role==="supervisor")
     return <SupervisorView currentUser={currentUser} users={users} clients={clients} tasks={tasks} setTasks={setTasks} onLogout={handleLogout} onProfileSave={handleProfileSave} />;

@@ -45,5 +45,5 @@ export const EMPTY_USER_FORM = {
   rangeId:"", supervisorId:"", phone:"", bio:"", avatarColor:"#1a2744",
 };
 
-export const ROLE_LABEL: Record<Role, string> = { manager: "مدیر", supervisor: "سرپرست", consultant: "مشاور" };
-export const ROLE_BG: Record<Role, string> = { manager: "bg-[#1a2744]", supervisor: "bg-purple-600", consultant: "bg-[#c9a227]" };
+export const ROLE_LABEL: Record<Role, string> = { admin: "ادمین", manager: "مدیر", supervisor: "سرپرست", consultant: "مشاور" };
+export const ROLE_BG: Record<Role, string> = { admin: "bg-rose-600", manager: "bg-[#1a2744]", supervisor: "bg-purple-600", consultant: "bg-[#c9a227]" };
