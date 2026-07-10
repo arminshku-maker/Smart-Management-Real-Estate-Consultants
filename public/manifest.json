@@ -1,0 +1,26 @@
+{
+  "name": "املاک ایوان",
+  "short_name": "ایوان",
+  "description": "سامانه مدیریت مشاوران و مشتریان آژانس املاک ایوان",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f6fa",
+  "theme_color": "#1a2744",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "categories": ["business", "productivity"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "مشتریان",
+      "short_name": "مشتریان",
+      "description": "مشاهده لیست مشتریان",
+      "url": "/"
+    }
+  ]
+}
