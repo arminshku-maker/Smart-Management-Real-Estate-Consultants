@@ -1,19 +1,26 @@
 import { useState, useMemo, useEffect } from "react";
 import {
-  Building2, Users, UserCheck, LogOut, Plus, Phone, Search, FileText,
-  DollarSign, X, Edit2, Trash2, Award, Crown, Eye, EyeOff, User,
+  Building2, Users, UserCheck, LogOut, Plus, Phone, FileText,
+  DollarSign, Edit2, Trash2, Award, Crown, Eye, EyeOff, User,
   Calendar, ChevronLeft, ChevronRight, Star, LayoutDashboard, Layers,
   Check, Trash, MapPin, Ruler, Home, TrendingUp, ShieldCheck, Settings,
-  Camera, Save, KeyRound, UserPlus, AlertCircle
+  Camera, Save, KeyRound, UserPlus
 } from "lucide-react";
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, Legend, LineChart, Line, CartesianGrid, AreaChart, Area
+  Legend, LineChart, Line, CartesianGrid, AreaChart, Area
 } from "recharts";
 import {
   startOfMonth, endOfMonth, eachDayOfInterval, getDay,
   isSameDay, isToday, addMonths, subMonths, format
 } from "date-fns";
+import {
+  CARD, INPUT, SELECT, PRIMARY_BUTTON, FIELD_LABEL,
+  CHART_TOOLTIP_STYLE, CHART_LEGEND_STYLE, CHART_AXIS_TICK,
+} from "./shared/styles";
+import {
+  Modal, SearchInput, ChartCard, ErrorAlert, AvatarColorPicker, NavTabs,
+} from "./shared/ui";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -220,16 +227,9 @@ function ProfileModal({ user, onSave, onClose }: {
 }) {
   const [form, setForm] = useState({ ...user });
   const f = (patch: Partial<UserAccount>) => setForm(p => ({ ...p, ...patch }));
-  const inp = "w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl mx-4" dir="rtl">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="font-bold text-[#1a2744]">پروفایل کاربری</h3>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"><X className="w-5 h-5" /></button>
-        </div>
+    <Modal title="پروفایل کاربری" onClose={onClose} panelClassName="max-w-sm rounded-2xl mx-4" headerClassName="mb-6">
 
         {/* Avatar color picker */}
         <div className="flex justify-center mb-5">
@@ -243,26 +243,20 @@ function ProfileModal({ user, onSave, onClose }: {
           </div>
         </div>
 
-        <div className="flex gap-2 justify-center mb-5 flex-wrap">
-          {AVATAR_COLORS.map(c => (
-            <button key={c} onClick={() => f({ avatarColor: c })}
-              className={`w-7 h-7 rounded-full transition-all ${(form.avatarColor ?? "#1a2744") === c ? "ring-2 ring-offset-2 ring-[#1a2744] scale-110" : "hover:scale-105"}`}
-              style={{ background: c }} />
-          ))}
-        </div>
+        <AvatarColorPicker colors={AVATAR_COLORS} value={form.avatarColor ?? "#1a2744"} onChange={c => f({ avatarColor: c })} className="justify-center mb-5" />
 
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-[#1a2744] mb-1.5">نام و نام‌خانوادگی</label>
-            <input value={form.name} onChange={e => f({ name: e.target.value, initials: getInitials(e.target.value) })} className={inp} />
+            <label className={FIELD_LABEL}>نام و نام‌خانوادگی</label>
+            <input value={form.name} onChange={e => f({ name: e.target.value, initials: getInitials(e.target.value) })} className={INPUT} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#1a2744] mb-1.5">شماره تماس</label>
-            <input value={form.phone ?? ""} onChange={e => f({ phone: e.target.value })} placeholder="09..." className={inp} dir="ltr" />
+            <label className={FIELD_LABEL}>شماره تماس</label>
+            <input value={form.phone ?? ""} onChange={e => f({ phone: e.target.value })} placeholder="09..." className={INPUT} dir="ltr" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#1a2744] mb-1.5">درباره من</label>
-            <textarea value={form.bio ?? ""} onChange={e => f({ bio: e.target.value })} rows={2} placeholder="یک جمله درباره خودتان..." className={`${inp} resize-none`} />
+            <label className={FIELD_LABEL}>درباره من</label>
+            <textarea value={form.bio ?? ""} onChange={e => f({ bio: e.target.value })} rows={2} placeholder="یک جمله درباره خودتان..." className={`${INPUT} resize-none`} />
           </div>
           <div className="pt-2 bg-[#f0f2f8] rounded-xl px-4 py-3">
             <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -272,11 +266,10 @@ function ProfileModal({ user, onSave, onClose }: {
           </div>
         </div>
 
-        <button onClick={() => onSave(form)} className="w-full mt-4 bg-[#1a2744] text-white font-semibold py-3 rounded-xl hover:bg-[#243560] transition-colors flex items-center justify-center gap-2">
+        <button onClick={() => onSave(form)} className={`${PRIMARY_BUTTON} w-full mt-4 font-semibold py-3 flex items-center justify-center gap-2`}>
           <Save className="w-4 h-4" />ذخیره پروفایل
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -342,11 +335,10 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
   const roleLabel: Record<Role,string> = { manager: "مدیر", supervisor: "سرپرست", consultant: "مشاور" };
   const roleBg: Record<Role,string> = { manager: "bg-[#1a2744]", supervisor: "bg-purple-600", consultant: "bg-[#c9a227]" };
 
-  const inp = "w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm";
 
   return (
     <>
-      <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+      <div className={CARD}>
         {/* Summary */}
         <div className="grid grid-cols-3 gap-3 mb-5">
           {[
@@ -362,17 +354,14 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
-          <div className="relative flex-1">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجو..." className="w-full pr-10 pl-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" />
-          </div>
-          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value as any)} className="text-sm px-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none">
+          <SearchInput value={search} onChange={setSearch} className="flex-1" />
+          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value as Role | "all")} className={SELECT}>
             <option value="all">همه نقش‌ها</option>
             <option value="manager">مدیران</option>
             <option value="supervisor">سرپرستان</option>
             <option value="consultant">مشاوران</option>
           </select>
-          <button onClick={openAdd} className="flex items-center gap-2 bg-[#1a2744] text-white text-sm px-4 py-2.5 rounded-xl hover:bg-[#243560] transition-colors flex-shrink-0">
+          <button onClick={openAdd} className={`${PRIMARY_BUTTON} flex items-center gap-2 text-sm px-4 py-2.5 flex-shrink-0`}>
             <UserPlus className="w-4 h-4" />افزودن کاربر
           </button>
         </div>
@@ -411,32 +400,18 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
 
       {/* Add/Edit User Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowForm(false)} />
-          <div className="relative bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl mx-4 max-h-[90vh] overflow-y-auto" dir="rtl">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-bold text-[#1a2744]">{editUser ? "ویرایش کاربر" : "افزودن کاربر جدید"}</h3>
-              <button onClick={() => setShowForm(false)} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-
-            {/* Avatar color */}
-            <div className="flex gap-2 mb-4 flex-wrap">
-              {AVATAR_COLORS.map(c => (
-                <button key={c} onClick={() => f({ avatarColor: c })}
-                  className={`w-8 h-8 rounded-full transition-all ${form.avatarColor === c ? "ring-2 ring-offset-2 ring-[#1a2744] scale-110" : "hover:scale-105"}`}
-                  style={{ background: c }} />
-              ))}
-            </div>
+        <Modal title={editUser ? "ویرایش کاربر" : "افزودن کاربر جدید"} onClose={() => setShowForm(false)} panelClassName="max-w-md rounded-2xl mx-4 max-h-[90vh] overflow-y-auto">
+            <AvatarColorPicker colors={AVATAR_COLORS} value={form.avatarColor} onChange={c => f({ avatarColor: c })} swatch="w-8 h-8" className="mb-4" />
 
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">نام کامل *</label>
-                  <input value={form.name} onChange={e => f({ name: e.target.value })} placeholder="محمد رضایی" className={inp} />
+                  <label className={FIELD_LABEL}>نام کامل *</label>
+                  <input value={form.name} onChange={e => f({ name: e.target.value })} placeholder="محمد رضایی" className={INPUT} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">نقش *</label>
-                  <select value={form.role} onChange={e => f({ role: e.target.value as Role, rangeId:"", supervisorId:"" })} className={inp}>
+                  <label className={FIELD_LABEL}>نقش *</label>
+                  <select value={form.role} onChange={e => f({ role: e.target.value as Role, rangeId:"", supervisorId:"" })} className={INPUT}>
                     <option value="consultant">مشاور</option>
                     <option value="supervisor">سرپرست</option>
                     <option value="manager">مدیر</option>
@@ -446,19 +421,19 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">نام کاربری *</label>
-                  <input value={form.username} onChange={e => f({ username: e.target.value })} placeholder="username" className={inp} dir="ltr" />
+                  <label className={FIELD_LABEL}>نام کاربری *</label>
+                  <input value={form.username} onChange={e => f({ username: e.target.value })} placeholder="username" className={INPUT} dir="ltr" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">رمز عبور *</label>
-                  <input type="text" value={form.password} onChange={e => f({ password: e.target.value })} placeholder="password" className={inp} dir="ltr" />
+                  <label className={FIELD_LABEL}>رمز عبور *</label>
+                  <input type="text" value={form.password} onChange={e => f({ password: e.target.value })} placeholder="password" className={INPUT} dir="ltr" />
                 </div>
               </div>
 
               {(form.role === "supervisor" || form.role === "consultant") && (
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">رنج مربوطه</label>
-                  <select value={form.rangeId} onChange={e => f({ rangeId: e.target.value })} className={inp}>
+                  <label className={FIELD_LABEL}>رنج مربوطه</label>
+                  <select value={form.rangeId} onChange={e => f({ rangeId: e.target.value })} className={INPUT}>
                     <option value="">انتخاب رنج</option>
                     {RANGES.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </select>
@@ -467,8 +442,8 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
 
               {form.role === "consultant" && (
                 <div>
-                  <label className="block text-xs font-medium text-[#1a2744] mb-1.5">سرپرست</label>
-                  <select value={form.supervisorId} onChange={e => f({ supervisorId: e.target.value })} className={inp}>
+                  <label className={FIELD_LABEL}>سرپرست</label>
+                  <select value={form.supervisorId} onChange={e => f({ supervisorId: e.target.value })} className={INPUT}>
                     <option value="">انتخاب سرپرست</option>
                     {supervisors.filter(s => !form.rangeId || s.rangeId === form.rangeId).map(s => (
                       <option key={s.id} value={s.id}>{s.name}</option>
@@ -478,26 +453,21 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
               )}
 
               <div>
-                <label className="block text-xs font-medium text-[#1a2744] mb-1.5">شماره تماس</label>
-                <input value={form.phone} onChange={e => f({ phone: e.target.value })} placeholder="09..." className={inp} dir="ltr" />
+                <label className={FIELD_LABEL}>شماره تماس</label>
+                <input value={form.phone} onChange={e => f({ phone: e.target.value })} placeholder="09..." className={INPUT} dir="ltr" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#1a2744] mb-1.5">توضیحات</label>
-                <input value={form.bio} onChange={e => f({ bio: e.target.value })} placeholder="تخصص یا توضیح کوتاه" className={inp} />
+                <label className={FIELD_LABEL}>توضیحات</label>
+                <input value={form.bio} onChange={e => f({ bio: e.target.value })} placeholder="تخصص یا توضیح کوتاه" className={INPUT} />
               </div>
 
-              {error && (
-                <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />{error}
-                </div>
-              )}
+              {error && <ErrorAlert message={error} />}
 
-              <button onClick={handleSave} className="w-full bg-[#1a2744] text-white font-semibold py-3 rounded-xl hover:bg-[#243560] transition-colors">
+              <button onClick={handleSave} className={`${PRIMARY_BUTTON} w-full font-semibold py-3`}>
                 {editUser ? "ذخیره تغییرات" : "افزودن کاربر"}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );
@@ -507,9 +477,7 @@ function UserManagementTab({ users, setUsers }: { users: UserAccount[]; setUsers
 
 function MonthlyTrendChart({ clients }: { clients: Client[] }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">روند ماهانه آژانس</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="روند ماهانه آژانس">
         <AreaChart data={MONTHLY_MOCK} margin={{ right:10, left:0 }}>
           <defs>
             <linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1">
@@ -522,15 +490,14 @@ function MonthlyTrendChart({ clients }: { clients: Client[] }) {
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-          <XAxis dataKey="month" tick={{ fontSize:11, fontFamily:"Vazirmatn" }} />
+          <XAxis dataKey="month" tick={CHART_AXIS_TICK} />
           <YAxis tick={{ fontSize:11 }} />
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
-          <Legend wrapperStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Legend wrapperStyle={CHART_LEGEND_STYLE} />
           <Area type="monotone" dataKey="clients" name="مشتریان" stroke="#1a2744" fill="url(#cg1)" strokeWidth={2} dot={{ r:3 }} />
           <Area type="monotone" dataKey="contracts" name="قراردادها" stroke="#c9a227" fill="url(#cg2)" strokeWidth={2} dot={{ r:3 }} />
         </AreaChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
@@ -541,17 +508,14 @@ function StatusDistributionChart({ clients }: { clients: Client[] }) {
   })).filter(d => d.value > 0);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">توزیع وضعیت مشتریان</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="توزیع وضعیت مشتریان">
         <PieChart>
           <Pie data={data} cx="50%" cy="50%" innerRadius={45} outerRadius={75} paddingAngle={4} dataKey="value" label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`} labelLine={false}>
             {data.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
           </Pie>
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
         </PieChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
@@ -569,18 +533,15 @@ function BudgetDistributionChart({ clients }: { clients: Client[] }) {
   })).filter(d => d.مشتریان > 0);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">توزیع بودجه مشتریان (میلیون تومان)</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="توزیع بودجه مشتریان (میلیون تومان)">
         <BarChart data={data} margin={{ right:10, left:0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-          <XAxis dataKey="name" tick={{ fontSize:11, fontFamily:"Vazirmatn" }} />
+          <XAxis dataKey="name" tick={CHART_AXIS_TICK} />
           <YAxis tick={{ fontSize:11 }} />
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
           <Bar dataKey="مشتریان" fill="#6366f1" radius={[4,4,0,0]} />
         </BarChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
@@ -590,56 +551,47 @@ function RangePerformanceChart({ clients }: { clients: Client[] }) {
     return { name: r.name.replace("رنج ",""), مشتریان: rc.length, قراردادها: rc.filter(c=>c.followUpStatus==="closed").length };
   });
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">عملکرد رنج‌ها</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="عملکرد رنج‌ها">
         <BarChart data={data} layout="vertical" margin={{ right:20, left:10 }}>
           <XAxis type="number" tick={{ fontSize:11 }} />
-          <YAxis dataKey="name" type="category" tick={{ fontSize:11, fontFamily:"Vazirmatn" }} width={75} />
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
-          <Legend wrapperStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <YAxis dataKey="name" type="category" tick={CHART_AXIS_TICK} width={75} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Legend wrapperStyle={CHART_LEGEND_STYLE} />
           <Bar dataKey="مشتریان" fill="#1a2744" radius={[0,4,4,0]} barSize={12} />
           <Bar dataKey="قراردادها" fill="#c9a227" radius={[0,4,4,0]} barSize={12} />
         </BarChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
 function PropertyTypePieChart({ clients }: { clients: Client[] }) {
   const raw = PROPERTY_TYPES.map(t => ({ name: t, value: clients.filter(c=>c.propertyType===t).length })).filter(d=>d.value>0);
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">نوع ملک درخواستی</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="نوع ملک درخواستی">
         <PieChart>
           <Pie data={raw} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
             {raw.map((_,i) => <Cell key={i} fill={PIE_COLORS[i%PIE_COLORS.length]} />)}
           </Pie>
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
           <Legend iconSize={10} wrapperStyle={{ fontFamily:"Vazirmatn", fontSize:11 }} />
         </PieChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
 function ConsultantBarChart({ data }: { data:{name:string;قراردادها:number;مشتریان:number}[] }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
-      <h4 className="font-bold text-[#1a2744] text-sm mb-4">برترین مشاوران</h4>
-      <ResponsiveContainer width="100%" height={200}>
+    <ChartCard title="برترین مشاوران">
         <BarChart data={data} margin={{ right:10, left:0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-          <XAxis dataKey="name" tick={{ fontSize:11, fontFamily:"Vazirmatn" }} />
+          <XAxis dataKey="name" tick={CHART_AXIS_TICK} />
           <YAxis tick={{ fontSize:11 }} />
-          <Tooltip contentStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
-          <Legend wrapperStyle={{ fontFamily:"Vazirmatn", fontSize:12 }} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Legend wrapperStyle={CHART_LEGEND_STYLE} />
           <Bar dataKey="مشتریان" fill="#1a2744" radius={[4,4,0,0]} />
           <Bar dataKey="قراردادها" fill="#c9a227" radius={[4,4,0,0]} />
         </BarChart>
-      </ResponsiveContainer>
-    </div>
+    </ChartCard>
   );
 }
 
@@ -663,7 +615,7 @@ function CalendarView({ userId, tasks, setTasks }: { userId:string; tasks:Calend
 
   return (
     <div className="flex flex-col lg:flex-row gap-4">
-      <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5 flex-1">
+      <div className={`${CARD} flex-1`}>
         <div className="flex items-center justify-between mb-4">
           <button onClick={() => setMonth(m => subMonths(m,1))} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"><ChevronRight className="w-5 h-5 text-[#1a2744]" /></button>
           <span className="font-bold text-[#1a2744]">{month.toLocaleDateString("fa-IR",{month:"long",year:"numeric"})}</span>
@@ -689,7 +641,7 @@ function CalendarView({ userId, tasks, setTasks }: { userId:string; tasks:Calend
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5 lg:w-72">
+      <div className={`${CARD} lg:w-72`}>
         {selectedDay ? (
           <>
             <div className="flex items-center gap-2 mb-4">
@@ -712,7 +664,7 @@ function CalendarView({ userId, tasks, setTasks }: { userId:string; tasks:Calend
             </div>
             <div className="flex gap-2">
               <input value={newTitle} onChange={e=>setNewTitle(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addTask()} placeholder="افزودن کار..." className="flex-1 text-sm px-3 py-2 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none" />
-              <button onClick={addTask} className="bg-[#1a2744] text-white p-2 rounded-xl hover:bg-[#243560] transition-colors"><Plus className="w-4 h-4" /></button>
+              <button onClick={addTask} className={`${PRIMARY_BUTTON} p-2`}><Plus className="w-4 h-4" /></button>
             </div>
           </>
         ) : <p className="text-sm text-gray-400 text-center py-8">یک روز را انتخاب کنید</p>}
@@ -734,43 +686,42 @@ function ClientForm({ data, onChange, onSubmit, onCancel, submitLabel }: {
   onSubmit:()=>void; onCancel:()=>void; submitLabel:string;
 }) {
   const f = (patch:Partial<ClientFormData>) => onChange({...data,...patch});
-  const inp = "w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm";
   return (
     <div className="space-y-3 overflow-y-auto max-h-[65vh] pl-1">
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">نام *</label><input value={data.name} onChange={e=>f({name:e.target.value})} placeholder="محمد رضایی" className={inp} /></div>
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">موبایل *</label><input value={data.phone} onChange={e=>f({phone:e.target.value})} placeholder="09..." className={inp} dir="ltr" /></div>
+        <div><label className={FIELD_LABEL}>نام *</label><input value={data.name} onChange={e=>f({name:e.target.value})} placeholder="محمد رضایی" className={INPUT} /></div>
+        <div><label className={FIELD_LABEL}>موبایل *</label><input value={data.phone} onChange={e=>f({phone:e.target.value})} placeholder="09..." className={INPUT} dir="ltr" /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">نوع ملک</label>
-          <select value={data.propertyType} onChange={e=>f({propertyType:e.target.value})} className={inp}>
+        <div><label className={FIELD_LABEL}>نوع ملک</label>
+          <select value={data.propertyType} onChange={e=>f({propertyType:e.target.value})} className={INPUT}>
             <option value="">انتخاب کنید</option>
             {PROPERTY_TYPES.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
         </div>
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">منطقه</label><input value={data.desiredRegion} onChange={e=>f({desiredRegion:e.target.value})} placeholder="سعادت‌آباد" className={inp} /></div>
+        <div><label className={FIELD_LABEL}>منطقه</label><input value={data.desiredRegion} onChange={e=>f({desiredRegion:e.target.value})} placeholder="سعادت‌آباد" className={INPUT} /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">بودجه (میلیون)</label><input type="number" value={data.budget||""} onChange={e=>f({budget:Number(e.target.value)})} placeholder="5000" className={inp} dir="ltr" /></div>
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">متراژ (متر)</label><input value={data.desiredSize} onChange={e=>f({desiredSize:e.target.value})} placeholder="۱۰۰-۱۵۰" className={inp} /></div>
+        <div><label className={FIELD_LABEL}>بودجه (میلیون)</label><input type="number" value={data.budget||""} onChange={e=>f({budget:Number(e.target.value)})} placeholder="5000" className={INPUT} dir="ltr" /></div>
+        <div><label className={FIELD_LABEL}>متراژ (متر)</label><input value={data.desiredSize} onChange={e=>f({desiredSize:e.target.value})} placeholder="۱۰۰-۱۵۰" className={INPUT} /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">وضعیت پیگیری</label>
-          <select value={data.followUpStatus} onChange={e=>f({followUpStatus:e.target.value as FollowUpStatus})} className={inp}>
+        <div><label className={FIELD_LABEL}>وضعیت پیگیری</label>
+          <select value={data.followUpStatus} onChange={e=>f({followUpStatus:e.target.value as FollowUpStatus})} className={INPUT}>
             {Object.entries(STATUS_LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">بازدید از ملک</label><input type="number" value={data.visitedCount||""} onChange={e=>f({visitedCount:Number(e.target.value)})} placeholder="۰" className={inp} dir="ltr" /></div>
+        <div><label className={FIELD_LABEL}>بازدید از ملک</label><input type="number" value={data.visitedCount||""} onChange={e=>f({visitedCount:Number(e.target.value)})} placeholder="۰" className={INPUT} dir="ltr" /></div>
       </div>
-      <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">توضیحات</label><textarea value={data.comment} onChange={e=>f({comment:e.target.value})} rows={3} placeholder="جزئیات..." className={`${inp} resize-none leading-relaxed`} /></div>
+      <div><label className={FIELD_LABEL}>توضیحات</label><textarea value={data.comment} onChange={e=>f({comment:e.target.value})} rows={3} placeholder="جزئیات..." className={`${INPUT} resize-none leading-relaxed`} /></div>
       {data.followUpStatus==="closed" && (
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">مبلغ قرارداد (ت)</label><input type="number" value={data.contractAmount||""} onChange={e=>f({contractAmount:Number(e.target.value)})} className={inp} dir="ltr" /></div>
-          <div><label className="block text-xs font-medium text-[#1a2744] mb-1.5">مبلغ واریزی (ت)</label><input type="number" value={data.paymentAmount||""} onChange={e=>f({paymentAmount:Number(e.target.value)})} className={inp} dir="ltr" /></div>
+          <div><label className={FIELD_LABEL}>مبلغ قرارداد (ت)</label><input type="number" value={data.contractAmount||""} onChange={e=>f({contractAmount:Number(e.target.value)})} className={INPUT} dir="ltr" /></div>
+          <div><label className={FIELD_LABEL}>مبلغ واریزی (ت)</label><input type="number" value={data.paymentAmount||""} onChange={e=>f({paymentAmount:Number(e.target.value)})} className={INPUT} dir="ltr" /></div>
         </div>
       )}
       <div className="flex gap-3 pt-2">
-        <button onClick={onSubmit} disabled={!data.name.trim()||!data.phone.trim()} className="flex-1 bg-[#1a2744] text-white font-semibold py-3 rounded-xl hover:bg-[#243560] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">{submitLabel}</button>
+        <button onClick={onSubmit} disabled={!data.name.trim()||!data.phone.trim()} className={`${PRIMARY_BUTTON} flex-1 font-semibold py-3 disabled:opacity-40 disabled:cursor-not-allowed`}>{submitLabel}</button>
         <button onClick={onCancel} className="px-5 bg-gray-100 text-gray-600 font-medium py-3 rounded-xl hover:bg-gray-200 transition-colors">انصراف</button>
       </div>
     </div>
@@ -865,11 +816,11 @@ function ConsultantView({ currentUser, users, clients, setClients, tasks, setTas
       <AppHeader user={currentUser} onLogout={onLogout} subtitle="پنل مشاور" onProfileClick={()=>setShowProfile(true)} />
       <div className="bg-white border-b border-gray-100 sticky top-[57px] z-30">
         <div className="max-w-2xl mx-auto flex">
-          {([{key:"clients",label:"مشتریان",icon:Users},{key:"calendar",label:"تقویم کاری",icon:Calendar}] as const).map(t=>(
-            <button key={t.key} onClick={()=>setTab(t.key)} className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium border-b-2 transition-colors ${tab===t.key?"border-[#1a2744] text-[#1a2744]":"border-transparent text-gray-400 hover:text-gray-600"}`}>
-              <t.icon className="w-4 h-4" />{t.label}
-            </button>
-          ))}
+          <NavTabs
+            tabs={[{key:"clients",label:"مشتریان",icon:Users},{key:"calendar",label:"تقویم کاری",icon:Calendar}] as const}
+            active={tab} onChange={setTab}
+            buttonClassName="flex-1 flex items-center justify-center gap-2 py-3 text-sm"
+          />
         </div>
       </div>
       <div className="max-w-2xl mx-auto px-4 py-5">
@@ -881,15 +832,12 @@ function ConsultantView({ currentUser, users, clients, setClients, tasks, setTas
               <StatCard icon={TrendingUp} label="مذاکره" value={stats.negotiating} iconBg="bg-purple-50" iconColor="text-purple-600" />
               <StatCard icon={DollarSign} label="واریزی" value={formatAmount(stats.payment)} iconBg="bg-[#c9a227]/10" iconColor="text-[#c9a227]" />
             </div>
-            <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+            <div className={CARD}>
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-bold text-[#1a2744]">مشتریان من</h2>
-                <button onClick={()=>setShowAdd(true)} className="flex items-center gap-2 bg-[#1a2744] text-white text-sm px-4 py-2 rounded-xl hover:bg-[#243560] transition-colors"><Plus className="w-4 h-4" />افزودن</button>
+                <button onClick={()=>setShowAdd(true)} className={`${PRIMARY_BUTTON} flex items-center gap-2 text-sm px-4 py-2`}><Plus className="w-4 h-4" />افزودن</button>
               </div>
-              <div className="relative mb-3">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو..." className="w-full pr-10 pl-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" />
-              </div>
+              <SearchInput value={search} onChange={setSearch} className="mb-3" />
               <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
                 {([["all","همه"],["waiting","انتظار"],["called","تماس"],["negotiating","مذاکره"],["closed","بسته شد"],["rejected","انصراف"]] as const).map(([k,l])=>(
                   <button key={k} onClick={()=>setStatusFilter(k as any)} className={`flex-shrink-0 text-xs px-3 py-1.5 rounded-full transition-colors font-medium ${statusFilter===k?"bg-[#1a2744] text-white":"bg-[#f0f2f8] text-gray-500 hover:bg-gray-200"}`}>
@@ -912,19 +860,12 @@ function ConsultantView({ currentUser, users, clients, setClients, tasks, setTas
         {tab==="calendar" && <CalendarView userId={currentUser.id} tasks={tasks} setTasks={setTasks} />}
       </div>
       {(showAdd||editingClient) && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={()=>{setShowAdd(false);setEditingClient(null);}} />
-          <div className="relative bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-2xl" dir="rtl">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="text-base font-bold text-[#1a2744]">{showAdd?"افزودن مشتری":"ویرایش مشتری"}</h3>
-              <button onClick={()=>{setShowAdd(false);setEditingClient(null);}} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"><X className="w-5 h-5" /></button>
-            </div>
+        <Modal title={showAdd?"افزودن مشتری":"ویرایش مشتری"} onClose={()=>{setShowAdd(false);setEditingClient(null);}} align="bottom" panelClassName="sm:max-w-md rounded-t-3xl sm:rounded-2xl">
             {showAdd
               ? <ClientForm data={newClient} onChange={setNewClient} onSubmit={handleAdd} onCancel={()=>setShowAdd(false)} submitLabel="افزودن" />
               : editingClient && <ClientForm data={editingClient} onChange={d=>setEditingClient(p=>p?{...p,...d}:null)} onSubmit={handleSaveEdit} onCancel={()=>setEditingClient(null)} submitLabel="ذخیره" />
             }
-          </div>
-        </div>
+        </Modal>
       )}
       {showProfile && <ProfileModal user={currentUser} onSave={u=>{onProfileSave(u);setShowProfile(false);}} onClose={()=>setShowProfile(false)} />}
     </div>
@@ -952,11 +893,11 @@ function SupervisorView({ currentUser, users, clients, tasks, setTasks, onLogout
       <AppHeader user={currentUser} onLogout={onLogout} subtitle={`سرپرست — ${range?.name??""}`} onProfileClick={()=>setShowProfile(true)} />
       <div className="bg-white border-b border-gray-100 sticky top-[57px] z-30">
         <div className="max-w-3xl mx-auto flex overflow-x-auto">
-          {([{key:"dashboard",label:"داشبورد",icon:LayoutDashboard},{key:"consultants",label:"مشاوران",icon:Users},{key:"clients",label:"مشتریان",icon:UserCheck},{key:"calendar",label:"تقویم",icon:Calendar}] as const).map(t=>(
-            <button key={t.key} onClick={()=>setTab(t.key)} className={`flex-shrink-0 flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${tab===t.key?"border-[#1a2744] text-[#1a2744]":"border-transparent text-gray-400 hover:text-gray-600"}`}>
-              <t.icon className="w-4 h-4" />{t.label}
-            </button>
-          ))}
+          <NavTabs
+            tabs={[{key:"dashboard",label:"داشبورد",icon:LayoutDashboard},{key:"consultants",label:"مشاوران",icon:Users},{key:"clients",label:"مشتریان",icon:UserCheck},{key:"calendar",label:"تقویم",icon:Calendar}] as const}
+            active={tab} onChange={setTab}
+            buttonClassName="flex-shrink-0 flex items-center gap-2 px-4 py-3 text-sm"
+          />
         </div>
       </div>
       <div className="max-w-3xl mx-auto px-4 py-5">
@@ -976,7 +917,7 @@ function SupervisorView({ currentUser, users, clients, tasks, setTasks, onLogout
           </>
         )}
         {tab==="consultants" && (
-          <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5 space-y-3">
+          <div className={`${CARD} space-y-3`}>
             <h2 className="font-bold text-[#1a2744] mb-4">مشاوران رنج من</h2>
             {myConsultants.map(c=>{
               const cc=clients.filter(cl=>cl.consultantId===c.id);
@@ -995,9 +936,9 @@ function SupervisorView({ currentUser, users, clients, tasks, setTasks, onLogout
           </div>
         )}
         {tab==="clients" && (
-          <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+          <div className={CARD}>
             <div className="flex items-center justify-between mb-4"><h2 className="font-bold text-[#1a2744]">مشتریان رنج من</h2><span className="text-xs text-gray-400">{myClients.length} مشتری</span></div>
-            <div className="relative mb-4"><Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو..." className="w-full pr-10 pl-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" /></div>
+            <SearchInput value={search} onChange={setSearch} className="mb-4" />
             <div className="space-y-3">{filtered.map(c=><ClientCard key={c.id} client={c} users={users} showConsultant />)}{filtered.length===0&&<div className="text-center py-10 text-gray-400 text-sm">موردی یافت نشد</div>}</div>
           </div>
         )}
@@ -1047,11 +988,13 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
       <AppHeader user={currentUser} onLogout={onLogout} subtitle="پنل مدیریت" onProfileClick={()=>setShowProfile(true)} />
       <div className="bg-white border-b border-gray-100 sticky top-[57px] z-30 overflow-x-auto">
         <div className="max-w-5xl mx-auto flex">
-          {TABS.map(t=>(
-            <button key={t.key} onClick={()=>{setTab(t.key);setSearch("");}} className={`flex-shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 transition-colors ${tab===t.key?"border-[#1a2744] text-[#1a2744]":"border-transparent text-gray-400 hover:text-gray-600"}`}>
-              <t.icon className="w-3.5 h-3.5" />{t.label}
-            </button>
-          ))}
+          <NavTabs
+            tabs={TABS}
+            active={tab}
+            onChange={k=>{setTab(k);setSearch("");}}
+            buttonClassName="flex-shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-3 text-xs sm:text-sm"
+            iconClassName="w-3.5 h-3.5"
+          />
         </div>
       </div>
 
@@ -1124,7 +1067,7 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
               const supConsultants=allConsultants.filter(c=>c.supervisorId===sup.id);
               const range=getRangeById(sup.rangeId);
               return (
-                <div key={sup.id} className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+                <div key={sup.id} className={CARD}>
                   <div className="flex items-center gap-3 mb-4">
                     <Avatar initials={sup.initials} color={sup.avatarColor??"#c9a227"} />
                     <div><div className="font-bold text-[#1a2744]">{sup.name}</div><div className="flex items-center gap-2 mt-0.5"><span className="text-xs text-gray-400">سرپرست</span>{range&&<RangeBadge rangeId={range.id} />}</div></div>
@@ -1154,10 +1097,10 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
 
         {/* ── Clients ── */}
         {tab==="clients" && (
-          <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+          <div className={CARD}>
             <div className="flex flex-col sm:flex-row gap-3 mb-4">
-              <div className="relative flex-1"><Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جستجو..." className="w-full pr-10 pl-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" /></div>
-              <select value={rangeFilter} onChange={e=>setRangeFilter(e.target.value)} className="text-sm px-4 py-2.5 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none">
+              <SearchInput value={search} onChange={setSearch} className="flex-1" />
+              <select value={rangeFilter} onChange={e=>setRangeFilter(e.target.value)} className={SELECT}>
                 <option value="all">همه رنج‌ها</option>
                 {RANGES.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
@@ -1173,7 +1116,7 @@ function ManagerView({ currentUser, users, setUsers, clients, tasks, setTasks, o
         {tab==="ranking" && (
           <div className="space-y-4">
             <ConsultantBarChart data={chartData} />
-            <div className="bg-white rounded-2xl border border-[#1a2744]/8 shadow-sm p-5">
+            <div className={CARD}>
               <h3 className="font-bold text-[#1a2744] mb-4">رتبه‌بندی کامل مشاوران</h3>
               <div className="space-y-3">
                 {rankingData.map((c,idx)=>(
@@ -1247,14 +1190,14 @@ function LoginPage({ users, onLogin }: { users:UserAccount[]; onLogin:(u:UserAcc
             <h2 className="text-2xl font-bold text-[#1a2744] mb-1">ورود به سیستم</h2>
             <p className="text-gray-400 text-sm mb-7">اطلاعات حساب کاربری خود را وارد کنید</p>
             <div className="space-y-4 mb-5">
-              <div><label className="block text-sm font-medium text-[#1a2744] mb-2">نام کاربری</label><input value={username} onChange={e=>setUsername(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="نام کاربری" className="w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm" /></div>
+              <div><label className="block text-sm font-medium text-[#1a2744] mb-2">نام کاربری</label><input value={username} onChange={e=>setUsername(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="نام کاربری" className={INPUT} /></div>
               <div><label className="block text-sm font-medium text-[#1a2744] mb-2">رمز عبور</label>
-                <div className="relative"><input type={showPw?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="رمز عبور" className="w-full px-4 py-3 rounded-xl bg-[#f0f2f8] border border-transparent focus:border-[#1a2744] focus:outline-none text-sm pl-12" />
+                <div className="relative"><input type={showPw?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="رمز عبور" className={`${INPUT} pl-12`} />
                   <button onClick={()=>setShowPw(!showPw)} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#1a2744] transition-colors">{showPw?<EyeOff className="w-5 h-5" />:<Eye className="w-5 h-5" />}</button>
                 </div>
               </div>
-              {error&&<div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm flex items-center gap-2"><AlertCircle className="w-4 h-4" />{error}</div>}
-              <button onClick={submit} className="w-full bg-[#1a2744] hover:bg-[#243560] text-white font-semibold py-3 rounded-xl transition-colors">ورود به سیستم</button>
+              {error&&<ErrorAlert message={error} />}
+              <button onClick={submit} className={`${PRIMARY_BUTTON} w-full font-semibold py-3`}>ورود به سیستم</button>
             </div>
             <div className="border-t border-gray-100 pt-5">
               <p className="text-xs text-gray-400 mb-3 text-center">حساب‌های آزمایشی:</p>
